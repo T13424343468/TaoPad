@@ -3,7 +3,24 @@ name: windows-ci
 on:
   push:
     branches: [ main ]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: '测试段选择：full=整场（默认）；build/user-view/attacker-view/ui-a/ui-b/upgrade-rollback/soak/robustness/install-chain=单段（分段跑，逐功能点跑，不等整轮）'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - build
+          - user-view
+          - attacker-view
+          - ui-a
+          - ui-b
+          - upgrade-rollback
+          - soak
+          - robustness
+          - install-chain
   schedule:
     - cron: '30 18 * * *'
 
@@ -74,6 +91,7 @@ jobs:
   # 作业 2：真实用户视角（独立 runner，单班死亡不牵连其他视角）
   user-view:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'user-view'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -215,6 +233,7 @@ jobs:
   # 作业 3：恶意攻击者视角（独立 runner）
   attacker-view:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'attacker-view'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -303,6 +322,7 @@ jobs:
   # 作业 4：全功能界面自动化（独立 runner，独占负载，证据分段上传）
   ui-automation-a:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'ui-a'
     runs-on: windows-latest
     timeout-minutes: 70
     steps:
@@ -384,6 +404,7 @@ jobs:
 
   ui-automation-b:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'ui-b'
     runs-on: windows-latest
     timeout-minutes: 70
     steps:
@@ -466,6 +487,7 @@ jobs:
   # 作业 5：升级与回滚路径（独立 runner）
   upgrade-rollback:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'upgrade-rollback'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -523,7 +545,8 @@ jobs:
   # 作业 6：长稳浸泡 30 分钟（独立 runner；定时/手动触发才跑）
   soak:
     needs: build
-    if: github.event_name != 'push'
+    # 原 push 跳过条件（产品代码零改动不浸泡）与分段条件合并为单 if
+    if: (github.event_name != 'push') && (github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'soak')
     runs-on: windows-latest
     timeout-minutes: 55
     steps:
@@ -613,6 +636,7 @@ jobs:
 
   robustness:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'robustness'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -807,6 +831,7 @@ jobs:
   # 作业 8：安装链（打包/首装/运行时两路断言/覆盖/卸载/重装视觉，独立 runner）
   install-chain:
     needs: build
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.suite == 'full' || github.event.inputs.suite == 'install-chain'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
